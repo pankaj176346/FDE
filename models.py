@@ -7,7 +7,7 @@ from database import Base
 
 # Map employee records to the "employees" database table.
 class Employee(Base):
-    __tablename__ = "Employee"
+    __tablename__ = "employees"
 
     # Primary key used to identify and index employee records.
     id = Column(Integer, primary_key=True, index=True)
