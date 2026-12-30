@@ -1,11 +1,23 @@
+"""FastAPI routes for employee operations."""
 
+# FastAPI imports for routing, dependency injection, and HTTP errors.
 from fastapi import APIRouter, Depends, HTTPException
+
+# SQLAlchemy session type used by the database dependency.
 from sqlalchemy.orm import Session
 
+# Database session provider.
 from database import get_db
-from employee_service import EmployeeService
+
+# Request and response schemas for employee API payloads.
 from schemas import EmployeeCreate, EmployeeResponse
 
+# Employee service and repository used by the routes.
+from service import EmployeeService
+from repository import EmployeeRepository
+from fastapi import APIRouter, Depends, HTTPException, Query
+from typing import Literal
+# Create the employee router with a shared URL prefix and API tag.
 router = APIRouter(
     prefix="/employees",
     tags=["Employees"]
@@ -15,14 +27,27 @@ router = APIRouter(
 def get_employee_service(
     db: Session = Depends(get_db)
 ):
-    return EmployeeService(db)
+    """Build an employee service with a SQLAlchemy-backed repository."""
+    repository = EmployeeRepository(db)
+    return EmployeeService(repository)
 
+
+# @router.get("/", response_model=list[EmployeeResponse])
+# def get_employees(
+#     service: EmployeeService = Depends(get_employee_service)
+# ):
+#     """Return all employees."""
+#     return service.get_all()
 
 @router.get("/", response_model=list[EmployeeResponse])
 def get_employees(
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=20, ge=1, le=100),
+    department: str | None = None,
+    sort_order: Literal["asc", "desc"] = "asc",
     service: EmployeeService = Depends(get_employee_service)
 ):
-    return service.get_all()
+    return service.get_all(skip, limit, department, sort_order)
 
 
 @router.get("/{employee_id}", response_model=EmployeeResponse)
@@ -30,8 +55,10 @@ def get_employee(
     employee_id: int,
     service: EmployeeService = Depends(get_employee_service)
 ):
+    """Return an employee by ID."""
     employee = service.get_by_id(employee_id)
 
+    # Convert a missing employee into an HTTP 404 response.
     if employee is None:
         raise HTTPException(
             status_code=404,
@@ -46,6 +73,7 @@ def create_employee(
     employee: EmployeeCreate,
     service: EmployeeService = Depends(get_employee_service)
 ):
+    """Create a new employee and return it with a 201 response."""
     return service.create(employee)
 
 
@@ -55,8 +83,10 @@ def update_employee(
     employee: EmployeeCreate,
     service: EmployeeService = Depends(get_employee_service)
 ):
+    """Update an existing employee, or return 404 if it is missing."""
     updated = service.update(employee_id, employee)
 
+    # Convert a missing employee into an HTTP 404 response.
     if updated is None:
         raise HTTPException(
             status_code=404,
@@ -71,8 +101,10 @@ def delete_employee(
     employee_id: int,
     service: EmployeeService = Depends(get_employee_service)
 ):
+    """Delete an employee and return a confirmation message."""
     deleted = service.delete(employee_id)
 
+    # Convert a missing employee into an HTTP 404 response.
     if not deleted:
         raise HTTPException(
             status_code=404,

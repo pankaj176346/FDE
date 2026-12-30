@@ -7,8 +7,15 @@ from employee import router as employee_router
 # Create the FastAPI application instance.
 app = FastAPI()
 
-# Register all employee routes with the application.
+# Existing API for backward compatibility
 app.include_router(employee_router)
+
+# Version 1 API
+app.include_router(
+    employee_router,
+    prefix="/api/v1",
+    tags=["API v1"]
+)
 
 
 # Return a basic health/status response for the root URL.
